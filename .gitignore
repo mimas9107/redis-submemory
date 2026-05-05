@@ -1,0 +1,58 @@
+# --- [Python] ---
+__pycache__/
+*.py[cod]
+*$py.class
+*.so
+.Python
+env/
+build/
+develop-eggs/
+dist/
+downloads/
+eggs/
+.eggs/
+lib/
+lib64/
+parts/
+sdist/
+var/
+wheels/
+share/python-wheels/
+*.egg-info/
+.installed.cfg
+*.egg
+MANIFEST
+
+# --- [Environment] ---
+.venv/
+venv/
+ENV/
+bin/
+include/
+lib/
+share/
+pyvenv.cfg
+.env
+.venv
+pip-selfcheck.json
+
+# --- [Project Specific] ---
+# Ignore the POC archive
+redis-submemory-poc.tar.gz
+
+# Ignore local Gemini memory/cache (if any in project root)
+.gemini/
+
+# --- [OS/IDE] ---
+.DS_Store
+.DS_Store?
+._*
+.Spotlight-V100
+.Trashes
+ehthumbs.db
+Thumbs.db
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
