@@ -1,4 +1,4 @@
-----
+---
 name:          "QUICKSTART.md"
 description:   "Redis Submemory (ARS) 快速上手指南 - 新手小白專用"
 created_date:  "2026/05/05 19:00:00"
@@ -6,7 +6,7 @@ modified_date: "2026/05/05 19:00:00"
 project_version: "1.5.0"
 document_version: "1.0.0"
 agent_sign: ['gemini-cli']
-----
+---
 
 # 🚀 Redis Submemory (ARS) 快速上手指南
 

@@ -1,4 +1,4 @@
-----
+---
 name:          "SPEC.md"
 description:   "Redis Submemory (ARS) 技術規格書"
 created_date:  "2026/05/05 18:30:00"
@@ -6,7 +6,7 @@ modified_date: "2026/05/05 18:30:00"
 project_version: "1.5.0"
 document_version: "1.0.0"
 agent_sign: ['gemini-cli']
-----
+---
 
 # Redis Submemory (ARS) 技術規格書 (Technical Specification)
 

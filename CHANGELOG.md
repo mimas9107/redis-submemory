@@ -1,4 +1,4 @@
-----
+---
 name:          "CHANGELOG.md"
 description:   "專案變更日誌"
 created_date:  "2026/05/05 18:00:00"
@@ -6,7 +6,7 @@ modified_date: "2026/05/05 18:00:00"
 project_version: "1.5.0"
 document_version: "1.0.0"
 agent_sign: ['gemini-cli']
-----
+---
 
 # 變更日誌 (Changelog)
 
