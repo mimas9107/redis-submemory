@@ -70,3 +70,18 @@ python3 $SKILL set --cat cache --entity doc --attr summary \
 - **健康預檢**：大規模讀寫前先執行 `ping`，失敗時腳本會以非零狀態退出。
 - **對稱讀寫**：`get` 與 `set` 均支援 `--project` 跨專案存取。
 - **無侵入性**：不包含任何業務邏輯，僅提供純粹的記憶讀寫介面。
+
+## 6. 常見錯誤模式（禁止）
+
+- `ls` / `pwd` 探測環境 → 違反 Zero-Probe Rule，腳本會自動推論
+- 硬編碼 `--project myproject` → 省略即可，從 cwd 自動推論
+- 不 ping 就直接大量 set → Redis 掛掉時靜默失敗，session 開始必須先 ping
+- 分三次 get 取 identity / checkpoint / roadmap → 用 `status` 一次取回
+- 省略 `--agent` → `_meta.agent` 變成 `unknown-agent`，來源無法追蹤
+
+## 7. Session 正確啟動順序
+
+1. `ping` — 確認 Redis 存活，失敗則中止並通知使用者
+2. `status` — 一次取回身份、斷點、路線圖
+3. 執行任務，適時 `set --cat state` 寫入 checkpoint
+4. 下次 session 重複從步驟 1 開始
