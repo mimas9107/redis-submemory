@@ -9,31 +9,32 @@ import redis
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 SKILL_ROOT = os.path.dirname(SCRIPT_DIR)
 
+
 class RedisARSClient:
     """
     中性的 ARS (Agent Redis Schema) 客戶端。
     具備智能推論能力，減少 LLM 指令參數負擔。
-    
+
     [Heredoc Architecture Note]
     本類別實作了「環境自動感應」：
     - 若無提供 URL，從環境變數或預設值推論。
     - 若無提供 Project，從當前工作目錄名稱推論。
     """
-    def __init__(self, redis_url=None, project=None, agent_name="gemini-cli-agent"):
+
+    def __init__(self, redis_url=None, project=None, agent_name=None):
         # [智能推論：URL] 優先順序：參數 > 環境變數 > 預設值
         self.url = redis_url or os.getenv("REDIS_URL", "redis://localhost:6379/0")
-        
+
         # [智能推論：Project] 優先順序：參數 > 當前資料夾名稱
         self.project = project or os.path.basename(os.getcwd())
-        
+
+        # [智能推論：Agent] 優先順序：參數 > 環境變數 > 未知
+        self.agent_name = agent_name or os.getenv("AGENT_NAME", "unknown-agent")
+
         self.client = redis.from_url(self.url, decode_responses=True)
-        self.agent_name = agent_name
         self.version = "1.5.0"
 
     def _get_help_heredoc(self):
-        """
-        提供內嵌式說明文件，方便 Agent 快速查閱。
-        """
         return """
 # ARS Quick Reference (Heredoc)
 - URL     : ${REDIS_URL:-redis://localhost:6379/0}
@@ -57,24 +58,29 @@ class RedisARSClient:
             "data": data
         })
 
-    def set_cache(self, entity: str, attribute: str, data: dict, ttl: int = 3600, category: str = "cache"):
-        key = self._build_key(category, entity, attribute)
+    def set_cache(self, entity: str, attribute: str, data: dict, ttl: int = 3600, category: str = "cache", project: str = None):
+        key = self._build_key(category, entity, attribute, project=project)
         self.client.set(key, self._wrap_data(data, f"{category}_schema"), ex=ttl)
 
     def get_cache(self, entity: str, attribute: str, category: str = "cache", project: str = None) -> dict:
         key = self._build_key(category, entity, attribute, project=project)
         raw = self.client.get(key)
-        if not raw: return None
+        if not raw:
+            return None
         try:
             full_data = json.loads(raw)
-            if "_meta" not in full_data or "data" not in full_data: 
-                return None 
+            if "_meta" not in full_data or "data" not in full_data:
+                return None
             return full_data["data"]
-        except: return None
+        except (redis.RedisError, json.JSONDecodeError):
+            return None
 
     def ping(self) -> bool:
-        try: return self.client.ping()
-        except: return False
+        try:
+            return self.client.ping()
+        except redis.RedisError:
+            return False
+
 
 def main():
     """
@@ -84,36 +90,40 @@ def main():
     2. status : 取回專案全局狀態（身份、斷點、藍圖）。
     3. get    : 取回特定 ARS 節點資料。
     4. set    : 儲存特定 ARS 節點資料。
-
     推論邏輯 (Auto-Inference):
     - --url    : 若省略，優先讀取 $REDIS_URL，次之為 redis://localhost:6379/0。
     - --project: 若省略，自動取當前資料夾名稱。
     - --cat    : 預設為 'cache'，可選 {cache, state, index, shared}。
+    - --agent  : 若省略，優先讀取 $AGENT_NAME，次之為 'unknown-agent'。
     """
     parser = argparse.ArgumentParser(description="Redis Submemory - Neutral ARS Interface")
     subparsers = parser.add_subparsers(dest="command", help="Commands")
 
-    # Health Check
+    # 共用參數 helper
+    def add_common(p, with_project=False):
+        p.add_argument("--url", default=None)
+        p.add_argument("--agent", default=None, help="Agent identifier (fallback: $AGENT_NAME)")
+        if with_project:
+            p.add_argument("--project", default=None)
+
+    # ping
     ping_p = subparsers.add_parser("ping", help="Check Redis connectivity")
-    ping_p.add_argument("--url", default=None)
+    add_common(ping_p)
 
-    # Status command
+    # status
     status_p = subparsers.add_parser("status", help="Get full cognitive summary")
-    status_p.add_argument("--url", default=None)
-    status_p.add_argument("--project", default=None)
+    add_common(status_p, with_project=True)
 
-    # Get command
+    # get
     get_p = subparsers.add_parser("get", help="Get ARS data")
-    get_p.add_argument("--url", default=None)
-    get_p.add_argument("--project", default=None)
+    add_common(get_p, with_project=True)
     get_p.add_argument("--cat", default="cache", choices=["cache", "state", "index", "shared"])
     get_p.add_argument("--entity", required=True)
     get_p.add_argument("--attr", required=True)
 
-    # Set command
+    # set
     set_p = subparsers.add_parser("set", help="Set ARS data")
-    set_p.add_argument("--url", default=None)
-    set_p.add_argument("--project", default=None)
+    add_common(set_p, with_project=True)
     set_p.add_argument("--cat", default="cache", choices=["cache", "state", "index", "shared"])
     set_p.add_argument("--entity", required=True)
     set_p.add_argument("--attr", required=True)
@@ -122,10 +132,10 @@ def main():
 
     args = parser.parse_args()
 
-    # 初始化具備推論能力的 Client
     client = RedisARSClient(
-        redis_url=getattr(args, 'url', None), 
-        project=getattr(args, 'project', None)
+        redis_url=getattr(args, 'url', None),
+        project=getattr(args, 'project', None),
+        agent_name=getattr(args, 'agent', None),
     )
 
     if args.command == "ping":
@@ -136,6 +146,9 @@ def main():
             sys.exit(1)
 
     elif args.command == "status":
+        if not client.ping():
+            print(json.dumps({"status": "unreachable", "url": client.url}), file=sys.stderr)
+            sys.exit(1)
         summary = {
             "connectivity": "healthy",
             "inferred_project": client.project,
@@ -157,6 +170,7 @@ def main():
         except Exception as e:
             print(f"Error: {e}", file=sys.stderr)
             sys.exit(1)
+
 
 if __name__ == "__main__":
     main()
